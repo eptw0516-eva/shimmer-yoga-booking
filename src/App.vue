@@ -58,7 +58,7 @@ async function changePassword() {
 
 <template>
   <div class="min-h-screen bg-[#e9e8e2]">
-    <div class="mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-cream shadow-soft">
+    <div data-app-shell class="mx-auto flex min-h-screen w-full max-w-[430px] flex-col bg-cream shadow-soft">
       <header class="flex items-center justify-between px-5 pb-4 pt-7">
         <button class="flex items-center gap-2 text-left" @click="router.push('/')">
           <span class="grid h-9 w-9 place-items-center rounded-2xl bg-sage text-white"><Leaf :size="18" /></span>
