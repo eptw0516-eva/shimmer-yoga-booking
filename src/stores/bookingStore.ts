@@ -282,6 +282,23 @@ export const useBookingStore = defineStore('booking', () => {
     notify(`已新增共享親友 ${normalized}。`)
     return true
   }
+  async function deletePendingOrder(orderId: string) {
+    if (!supabase) { notify('目前無法連線到資料庫。', 'error'); return false }
+    const { error } = await supabase.rpc('delete_pending_purchase_order', { p_order_id: orderId } as never)
+    if (error) {
+      const message = error.message.includes('ORDER_ALREADY_REVIEWED')
+        ? '此訂單已經核帳，不可刪除。'
+        : error.message.includes('NOT_AUTHORIZED')
+          ? '只有管理者可以刪除待審訂單。'
+          : `刪除訂單失敗：${error.message}`
+      notify(message, 'error')
+      return false
+    }
+    orders.value = orders.value.filter((order) => order.id !== orderId)
+    await loadUserData()
+    notify('待審訂單已刪除。')
+    return true
+  }
   async function transferCredits(packageId: string, recipientPhone: string, credits: number) {
     if (!supabase) { notify('目前無法連線到資料庫。', 'error'); return false }
     const normalized = recipientPhone.replace(/\s/g, '')
@@ -359,5 +376,5 @@ export const useBookingStore = defineStore('booking', () => {
     return { booking, class: booking.class }
   }
   function clearToast() { toast.value = null }
-  return { classes, plans, bookings, packages, orders, pendingOrders, loading, toast, availableCredits, activeBookings, pastBookings, waitlistedClassIds, waitlists, attendance, loadSchedule, loadPurchasePlans, loadUserData, bookClass, joinWaitlist, cancelBooking, transferCredits, checkInBooking, markAttendance, submitPurchase, createClass, updateClass, createRecurringClasses, approveOrder, sharePackage, notify, clearToast }
+  return { classes, plans, bookings, packages, orders, pendingOrders, loading, toast, availableCredits, activeBookings, pastBookings, waitlistedClassIds, waitlists, attendance, loadSchedule, loadPurchasePlans, loadUserData, bookClass, joinWaitlist, cancelBooking, deletePendingOrder, transferCredits, checkInBooking, markAttendance, submitPurchase, createClass, updateClass, createRecurringClasses, approveOrder, sharePackage, notify, clearToast }
 })
