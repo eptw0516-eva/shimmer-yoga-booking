@@ -29,10 +29,19 @@ function positionPopup(event?: Event) {
   const viewportHeight = window.innerHeight
   const width = Math.min(viewportWidth - 24, viewportWidth < 640 ? 398 : 620)
   const estimatedHeight = Math.min(viewportHeight - 32, 620)
-  const left = Math.min(Math.max(12, rect.left + rect.width / 2 - width / 2), viewportWidth - width - 12)
-  let top = rect.bottom + 8
-  if (top + estimatedHeight > viewportHeight - 12) top = rect.top - estimatedHeight - 8
-  if (top < 12) top = 12
+  let left: number
+  let top: number
+  if (viewportWidth < 640) {
+    left = Math.max(12, Math.min(rect.right - width, viewportWidth - width - 12))
+    top = rect.bottom + 8
+    if (top + estimatedHeight > viewportHeight - 12) top = Math.max(12, rect.top - estimatedHeight - 8)
+  } else {
+    if (rect.right + width + 12 <= viewportWidth) left = rect.right + 8
+    else if (rect.left - width - 8 >= 12) left = rect.left - width - 8
+    else left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12))
+    top = rect.top
+  }
+  top = Math.max(12, Math.min(top, viewportHeight - estimatedHeight - 12))
   popupStyle.value = { top: `${top}px`, left: `${left}px`, width: `${width}px` }
 }
 const classForm = ref({ title: '', instructor_id: '', course_type: '常態課' as CourseType, room: 'A 教室', start_time: '', duration_minutes: 60, capacity: 12, level: '初階' as YogaClass['level'], description: '', instructor_bio: '', weekday: 1, start_date: '', end_date: '' })
@@ -223,7 +232,9 @@ onMounted(async () => { await loadInstructors(); await store.loadSchedule(); awa
               <p class="mt-1 text-[11px] text-stone-400">{{ group.period.instructor_name || '未指定老師' }} · {{ group.period.room || '未指定教室' }} · 名額 {{ group.period.capacity }}</p>
             </div>
             <button class="rounded-xl border border-sand px-2.5 py-2 text-[11px] text-sage" @click.stop="editPeriod($event, group.period.id)">編輯期別</button>
-            <ChevronRight :size="17" class="text-stone-300 transition" :class="{ 'rotate-90': expandedPeriods[group.period.id] }" />
+            <button type="button" class="grid h-9 w-9 place-items-center rounded-xl text-stone-400" :aria-label="`編輯${group.period.title}`" @click.stop="editPeriod($event, group.period.id)">
+              <ChevronRight :size="17" />
+            </button>
           </div>
           <div v-if="expandedPeriods[group.period.id]" class="border-t border-sand bg-[#fcfbf8] p-3">
             <p class="mb-2 text-xs font-semibold text-stone-600">展開課堂（各日期）</p>
