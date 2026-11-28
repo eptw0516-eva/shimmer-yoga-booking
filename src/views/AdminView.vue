@@ -187,29 +187,45 @@ onMounted(async () => { await loadInstructors(); await store.loadSchedule(); awa
     <div class="mb-5 grid grid-cols-3 gap-2"><button class="rounded-xl border border-sand bg-white py-2.5 text-[11px] text-sage" @click="router.push('/admin/members')"><UserRound :size="14" class="mr-1 inline" />會員</button><button class="rounded-xl border border-sand bg-white py-2.5 text-[11px] text-sage" @click="router.push('/admin/orders')"><ReceiptText :size="14" class="mr-1 inline" />核帳</button><button class="rounded-xl border border-sand bg-white py-2.5 text-[11px] text-sage" @click="router.push('/admin/plans')">方案</button></div>
     <template v-if="activeTab === 'students'"><div class="relative mb-4"><Search :size="16" class="absolute left-3 top-3 text-stone-400" /><input v-model="search" placeholder="搜尋學員姓名或電話" class="w-full rounded-2xl border border-sand bg-white py-2.5 pl-9 pr-3 text-sm" /></div><div class="space-y-3"><article v-for="(student, index) in students.filter(item => !search || item.name.includes(search) || item.phone.includes(search))"     :key="student.id" class="rounded-3xl border border-sand bg-white p-4"><div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-full bg-[#e3ece3] font-semibold text-sage">{{ student.name.slice(0, 1) }}</span><div class="flex-1"><p class="text-sm font-semibold">{{ student.name }}</p><p class="mt-1 text-[11px] text-stone-400">{{ student.phone }}</p></div><div class="text-right"><strong class="text-lg text-sage">{{ student.credits }}</strong><p class="text-[10px] text-stone-400">剩餘堂數</p></div></div><div class="mt-3 flex gap-2 border-t border-sand pt-3"><button class="flex-1 rounded-xl bg-[#eef3ee] py-2 text-xs font-semibold text-sage" @click="adjust(index, 1)"><Plus :size="14" class="mr-1 inline" />贈送一堂</button><button class="flex-1 rounded-xl bg-[#f8eeeb] py-2 text-xs font-semibold text-clay" @click="adjust(index, -1)"><Minus :size="14" class="mr-1 inline" />扣除一堂</button></div></article></div></template>
     <template v-else>
-      <div class="mb-3 flex items-center justify-between"><h2 class="font-display text-xl">?????</h2><button class="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white" @click="openNewPeriod"><Plus :size="14" class="mr-1 inline" />????</button></div>
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="font-display text-xl">課程與期別</h2>
+        <button class="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white" @click="openNewPeriod">
+          <Plus :size="14" class="mr-1 inline" />新增課程
+        </button>
+      </div>
       <div class="space-y-3">
         <article v-for="group in periodGroups" :key="group.period.id" class="overflow-hidden rounded-3xl border border-sand bg-white">
           <div class="flex cursor-pointer items-center gap-3 p-4" @click="togglePeriod(group.period.id)">
             <div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div>
             <div class="flex-1">
               <p class="text-sm font-semibold">{{ group.period.title }}</p>
-              <p class="mt-1 text-[11px] text-stone-500">???? ? {{ group.period.start_date || '??????' }} ? {{ group.period.end_date || '??????' }} ? {{ group.classes.length }} ?</p>
-              <p class="mt-1 text-[11px] text-stone-400">{{ group.period.instructor_name || '?????' }} ? {{ group.period.room || '?????' }} ? ?? {{ group.period.capacity }}</p>
+              <p class="mt-1 text-[11px] text-stone-500">課程期別 · {{ group.period.start_date || '未設定開始日' }} ～ {{ group.period.end_date || '未設定結束日' }} · 共 {{ group.classes.length }} 堂</p>
+              <p class="mt-1 text-[11px] text-stone-400">{{ group.period.instructor_name || '未指定老師' }} · {{ group.period.room || '未指定教室' }} · 名額 {{ group.period.capacity }}</p>
             </div>
-            <button class="rounded-xl border border-sand px-2.5 py-2 text-[11px] text-sage" @click.stop="editPeriod(group.period.id)">????</button>
+            <button class="rounded-xl border border-sand px-2.5 py-2 text-[11px] text-sage" @click.stop="editPeriod(group.period.id)">編輯期別</button>
             <ChevronRight :size="17" class="text-stone-300 transition" :class="{ 'rotate-90': expandedPeriods[group.period.id] }" />
           </div>
           <div v-if="expandedPeriods[group.period.id]" class="border-t border-sand bg-[#fcfbf8] p-3">
-            <p class="mb-2 text-xs font-semibold text-stone-600">?????????</p>
+            <p class="mb-2 text-xs font-semibold text-stone-600">展開課堂（各日期）</p>
             <button v-for="item in group.classes" :key="item.id" type="button" class="mb-2 flex w-full items-center justify-between rounded-2xl border border-sand bg-white p-3 text-left" @click.stop="editClass(item)">
-              <div><p class="text-sm font-semibold">{{ formatTaiwanDateTime(item.start_time) }} ? {{ formatTaiwanTime(item.end_time) }}</p><p class="mt-1 text-[11px] text-stone-400">?? {{ item.booked_count }} / {{ item.capacity }} ? ? {{ item.room }} ? {{ durationForClass(item) }} ??</p></div>
+              <div>
+                <p class="text-sm font-semibold">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanTime(item.end_time) }}</p>
+                <p class="mt-1 text-[11px] text-stone-400">預約 {{ item.booked_count }} / {{ item.capacity }} 人 · {{ item.room }} · {{ durationForClass(item) }} 分鐘</p>
+              </div>
               <ChevronRight :size="16" class="text-stone-300" />
             </button>
           </div>
         </article>
         <article v-for="item in standaloneClasses" :key="item.id" class="rounded-3xl border border-sand bg-white p-4" @click="editClass(item)">
-          <div class="flex items-center gap-3"><div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div><div class="flex-1"><p class="text-sm font-semibold">{{ item.title }}</p><p class="mt-1 text-[11px] text-stone-500">{{ formatTaiwanDateTime(item.start_time) }} ? {{ formatTaiwanDateTime(item.end_time) }} ? {{ durationForClass(item) }} ??</p><p class="mt-1 text-[11px] text-stone-400">{{ item.instructor_name || '?????' }} ? ?? {{ item.booked_count }} / {{ item.capacity }} ?</p></div><ChevronRight :size="17" class="text-stone-300" /></div>
+          <div class="flex items-center gap-3">
+            <div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div>
+            <div class="flex-1">
+              <p class="text-sm font-semibold">{{ item.title }}</p>
+              <p class="mt-1 text-[11px] text-stone-500">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanDateTime(item.end_time) }} · {{ durationForClass(item) }} 分鐘</p>
+              <p class="mt-1 text-[11px] text-stone-400">{{ item.instructor_name || '未指定老師' }} · 預約 {{ item.booked_count }} / {{ item.capacity }} 人</p>
+            </div>
+            <ChevronRight :size="17" class="text-stone-300" />
+          </div>
         </article>
       </div>
     </template>
