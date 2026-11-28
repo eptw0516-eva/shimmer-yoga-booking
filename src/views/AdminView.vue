@@ -18,31 +18,19 @@ const showClassForm = ref(false)
 const editingClass = ref<YogaClass | null>(null)
 const editingPeriodId = ref<string | null>(null)
 const popupStyle = ref<Record<string, string>>({})
-function positionPopup(event?: Event) {
-  const target = event?.currentTarget as HTMLElement | null
-  const rect = target?.getBoundingClientRect()
-  if (!rect) {
-    popupStyle.value = { top: '16px', left: '12px' }
-    return
-  }
+function positionPopup(_event?: Event) {
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
-  const width = Math.min(viewportWidth - 24, viewportWidth < 640 ? 398 : 620)
-  const estimatedHeight = Math.min(viewportHeight - 32, 620)
-  let left: number
-  let top: number
-  if (viewportWidth < 640) {
-    left = Math.max(12, Math.min(rect.right - width, viewportWidth - width - 12))
-    top = rect.bottom + 8
-    if (top + estimatedHeight > viewportHeight - 12) top = Math.max(12, rect.top - estimatedHeight - 8)
-  } else {
-    if (rect.right + width + 12 <= viewportWidth) left = rect.right + 8
-    else if (rect.left - width - 8 >= 12) left = rect.left - width - 8
-    else left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12))
-    top = rect.top
+  const shellWidth = Math.min(430, viewportWidth)
+  const shellLeft = Math.max(0, (viewportWidth - shellWidth) / 2)
+  const top = viewportWidth < 640 ? 64 : 48
+  const sidePadding = 12
+  popupStyle.value = {
+    top: `${top}px`,
+    left: `${shellLeft + sidePadding}px`,
+    width: `${shellWidth - sidePadding * 2}px`,
+    maxHeight: `${Math.max(280, viewportHeight - top - 88)}px`,
   }
-  top = Math.max(12, Math.min(top, viewportHeight - estimatedHeight - 12))
-  popupStyle.value = { top: `${top}px`, left: `${left}px`, width: `${width}px` }
 }
 const classForm = ref({ title: '', instructor_id: '', course_type: '常態課' as CourseType, room: 'A 教室', start_time: '', duration_minutes: 60, capacity: 12, level: '初階' as YogaClass['level'], description: '', instructor_bio: '', weekday: 1, start_date: '', end_date: '' })
 const editingDuration = ref(60)
