@@ -80,6 +80,7 @@ export interface YogaClass {
   capacity: number
   booked_count: number
   level: '初階' | '中階' | '高階' | '進階'
+  period_id?: string | null
 }
 export interface Booking {
   id: string

@@ -201,15 +201,46 @@ export const useBookingStore = defineStore('booking', () => {
     }
     if (!dates.length) { notify('日期區間內沒有符合的星期。', 'error'); return false }
     loading.value = true
+
+    let periodId: string | null = null
+    if (supabase) {
+      const startTime = formatTaiwanTime(input.start_time)
+      const periodResult = await supabase.from('course_periods').insert({
+        title: input.title,
+        course_name: input.title,
+        course_type: input.course_type,
+        mode: 'fixed_weekday',
+        start_date: startDate,
+        end_date: endDate,
+        weekdays: [weekday],
+        start_time: startTime,
+        duration_minutes: Math.round(durationMs / 60000),
+        instructor_id: input.instructor_id,
+        instructor_name: input.instructor_name,
+        instructor_bio: input.instructor_bio,
+        room: input.room,
+        capacity: input.capacity,
+        level: input.level,
+        description: input.description,
+        booking_modes: ['single', 'multi', 'period'],
+      } as never).select('id').single() as unknown as { data: { id: string } | null; error: { message: string } | null }
+      if (periodResult.error) {
+        loading.value = false
+        notify(`課程期別建立失敗：${periodResult.error.message}`, 'error')
+        return false
+      }
+      periodId = periodResult.data?.id ?? null
+    }
+
     for (const date of dates) {
       const dateValue = date.toISOString().slice(0, 10)
       const start = taiwanDateAndTimeToIso(dateValue, formatTaiwanTime(input.start_time))
       const end = new Date(new Date(start).getTime() + durationMs).toISOString()
-      const success = await createClass({ ...input, start_time: start, end_time: end })
+      const success = await createClass({ ...input, period_id: periodId, start_time: start, end_time: end })
       if (!success) { loading.value = false; return false }
     }
     loading.value = false
-    notify(`已建立 ${dates.length} 堂「${input.title}」。`)
+    notify(`已建立課程期別及 ${dates.length} 堂課。「${input.title}」已展開至課程列表。`)
     return true
   }
   async function approveOrder(order: PurchaseOrder) {
