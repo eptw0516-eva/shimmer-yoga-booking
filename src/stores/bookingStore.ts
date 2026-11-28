@@ -73,7 +73,7 @@ export const useBookingStore = defineStore('booking', () => {
       : supabase.from('purchase_orders').select('*').eq('user_id', auth.user.id).order('created_at', { ascending: false })
     const [bookingResult, packageResult, orderResult, waitlistResult] = await Promise.all([
       supabase.from('bookings').select('*, class:classes(*)').eq('user_id', auth.user.id).order('created_at', { ascending: false }),
-      supabase.from('user_packages').select('*').eq('user_id', auth.user.id).order('valid_until', { ascending: true }),
+      supabase.from('user_packages').select('*').order('valid_until', { ascending: true }),
       orderQuery,
       supabase.from('class_waitlists').select('*').eq('user_id', auth.user.id).eq('status', 'pending').order('position'),
     ])

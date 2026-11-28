@@ -39,6 +39,10 @@ export interface UserPackage {
   unit_price?: number | null
   plan_description?: string | null
   shareable?: boolean
+  source_package_name?: string | null
+  transferred_from_name?: string | null
+  transferred_from_email?: string | null
+  transferred_at?: string | null
 }
 export interface PurchasePlan {
   id: string
