@@ -50,7 +50,7 @@ export const useBookingStore = defineStore('booking', () => {
     if (!supabase) return
     loading.value = true
     const { data, error } = await supabase.from('classes').select('*').order('start_time')
-    if (!error && data) classes.value = data
+    if (!error && data) classes.value = (data as Array<YogaClass>).filter((item) => item.status !== 'cancelled')
     else if (error) notify(`課表載入失敗：${error.message}`, 'error')
     loading.value = false
   }

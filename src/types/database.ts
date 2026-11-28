@@ -85,6 +85,8 @@ export interface YogaClass {
   booked_count: number
   level: '初階' | '中階' | '高階' | '進階'
   period_id?: string | null
+  status?: 'scheduled' | 'cancelled' | 'completed'
+  cancellation_reason?: string | null
 }
 export interface Booking {
   id: string
