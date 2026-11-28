@@ -310,12 +310,13 @@ export const useBookingStore = defineStore('booking', () => {
       p_credits: credits,
     } as never)
     if (error) {
+      const messageText = error.message || ''
       const messages: Record<string, string> = {
         RECIPIENT_NOT_FOUND: '找不到此手機號碼對應的會員。',
         INSUFFICIENT_CREDITS: '來源票券堂數不足。',
         RECIPIENT_IS_OWNER: '不能轉移給票券擁有者本人。',
       }
-      notify(messages[error.message] ?? `堂數轉移失敗：${error.message}`, 'error')
+      notify(messages[messageText] ?? (messageText.includes('does not exist') ? '轉移功能尚未在資料庫部署完成，請稍後再試。' : `堂數轉移失敗：${messageText}`), 'error')
       return false
     }
     await loadUserData()
