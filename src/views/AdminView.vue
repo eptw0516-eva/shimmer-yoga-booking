@@ -53,7 +53,18 @@ const durationForClass = (item: YogaClass) => Math.round((new Date(item.end_time
 function endIsoAfterDuration(startInput: string, duration: number) {
   return new Date(new Date(taiwanInputToIso(startInput)).getTime() + duration * 60000).toISOString()
 }
-const adjust = (index: number, amount: number) => { students.value[index].credits = Math.max(0, students.value[index].credits + amount); store.notify(amount > 0 ? '已贈送 1 堂課給學員。' : '已扣除 1 堂課。') }
+async function adjust(index: number, amount: number) {
+  if (!supabase) { store.notify('目前無法連線到資料庫。', 'error'); return }
+  const student = students.value[index]
+  const { error } = await supabase.rpc('adjust_member_credits', {
+    p_user_id: student.id,
+    p_delta: amount,
+    p_note: amount > 0 ? '管理員贈送堂數' : '管理員扣除堂數',
+  } as never)
+  if (error) { store.notify(error.message.includes('INSUFFICIENT_CREDITS') ? '學員可用堂數不足，無法扣除。' : `堂數調整失敗：${error.message}`, 'error'); return }
+  await loadStudents()
+  store.notify(amount > 0 ? '已贈送堂數並寫入資料庫。' : '已扣除堂數並寫入資料庫。')
+}
 function localDateTime(date: string, time: string) { return taiwanDateAndTimeToIso(date, time) }
 async function addClass() {
   const form = classForm.value

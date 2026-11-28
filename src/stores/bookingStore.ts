@@ -282,6 +282,29 @@ export const useBookingStore = defineStore('booking', () => {
     notify(`已新增共享親友 ${normalized}。`)
     return true
   }
+  async function transferCredits(packageId: string, recipientPhone: string, credits: number) {
+    if (!supabase) { notify('目前無法連線到資料庫。', 'error'); return false }
+    const normalized = recipientPhone.replace(/\s/g, '')
+    if (!/^09\d{8}$/.test(normalized)) { notify('請輸入有效的台灣手機號碼。', 'error'); return false }
+    if (!Number.isInteger(credits) || credits <= 0) { notify('請輸入要轉移的堂數。', 'error'); return false }
+    const { error } = await supabase.rpc('transfer_package_credits', {
+      p_package_id: packageId,
+      p_recipient_phone: normalized,
+      p_credits: credits,
+    } as never)
+    if (error) {
+      const messages: Record<string, string> = {
+        RECIPIENT_NOT_FOUND: '找不到此手機號碼對應的會員。',
+        INSUFFICIENT_CREDITS: '來源票券堂數不足。',
+        RECIPIENT_IS_OWNER: '不能轉移給票券擁有者本人。',
+      }
+      notify(messages[error.message] ?? `堂數轉移失敗：${error.message}`, 'error')
+      return false
+    }
+    await loadUserData()
+    notify(`已轉移 ${credits} 堂給 ${normalized}。`)
+    return true
+  }
   async function cancelBooking(booking: Booking, late = false) {
     const auth = useAuthStore()
     if (!auth.isAuthenticated) { notify('請先登入後再管理預約。', 'error'); return false }
@@ -336,5 +359,5 @@ export const useBookingStore = defineStore('booking', () => {
     return { booking, class: booking.class }
   }
   function clearToast() { toast.value = null }
-  return { classes, plans, bookings, packages, orders, pendingOrders, loading, toast, availableCredits, activeBookings, pastBookings, waitlistedClassIds, waitlists, attendance, loadSchedule, loadPurchasePlans, loadUserData, bookClass, joinWaitlist, cancelBooking, checkInBooking, markAttendance, submitPurchase, createClass, updateClass, createRecurringClasses, approveOrder, sharePackage, notify, clearToast }
+  return { classes, plans, bookings, packages, orders, pendingOrders, loading, toast, availableCredits, activeBookings, pastBookings, waitlistedClassIds, waitlists, attendance, loadSchedule, loadPurchasePlans, loadUserData, bookClass, joinWaitlist, cancelBooking, transferCredits, checkInBooking, markAttendance, submitPurchase, createClass, updateClass, createRecurringClasses, approveOrder, sharePackage, notify, clearToast }
 })
