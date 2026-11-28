@@ -25,16 +25,14 @@ function positionPopup(_event?: Event) {
   const shellRect = shell?.getBoundingClientRect()
   const shellWidth = Math.min(430, viewportWidth, shellRect?.width ?? viewportWidth)
   const shellLeft = shellRect ? shellRect.left : Math.max(0, (viewportWidth - shellWidth) / 2)
-  const shellTop = shellRect ? shellRect.top : 0
-  const navHeight = viewportWidth < 640 ? 72 : 0
-  const top = shellTop + (viewportWidth < 640 ? 72 : 72)
-  const bottom = viewportHeight - navHeight - 12
-  const sidePadding = 12
+  const width = shellWidth - 24
+  const maxHeight = Math.min(620, viewportHeight - 48)
+  const top = Math.max(24, (viewportHeight - maxHeight) / 2)
   popupStyle.value = {
     top: `${top}px`,
-    left: `${shellLeft + sidePadding}px`,
-    width: `${shellWidth - sidePadding * 2}px`,
-    maxHeight: `${Math.max(260, bottom - top)}px`,
+    left: `${shellLeft + (shellWidth - width) / 2}px`,
+    width: `${width}px`,
+    maxHeight: `${maxHeight}px`,
   }
 }
 const classForm = ref({ title: '', instructor_id: '', course_type: '常態課' as CourseType, room: 'A 教室', start_time: '', duration_minutes: 60, capacity: 12, level: '初階' as YogaClass['level'], description: '', instructor_bio: '', weekday: 1, start_date: '', end_date: '' })
@@ -172,8 +170,13 @@ async function saveClass() {
 }
 const periods = ref<Array<{ id: string; title: string; start_date: string | null; end_date: string | null; start_time: string | null; duration_minutes: number; course_type: string; room: string | null; capacity: number; level: string; description: string | null; instructor_id: string | null; instructor_name: string | null; instructor_bio: string | null }>>([])
 const expandedPeriods = ref<Record<string, boolean>>({})
+const taiwanToday = computed(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replace(/\//g, '-'))
 const standaloneClasses = computed(() => store.classes.filter((item) => !item.period_id))
 const periodGroups = computed(() => periods.value.map((period) => ({ period, classes: store.classes.filter((item) => item.period_id === period.id).sort((a, b) => a.start_time.localeCompare(b.start_time)) })).filter((group) => group.classes.length > 0))
+const activePeriodGroups = computed(() => periodGroups.value.filter((group) => !group.period.end_date || group.period.end_date >= taiwanToday.value))
+const expiredPeriodGroups = computed(() => periodGroups.value.filter((group) => Boolean(group.period.end_date) && group.period.end_date! < taiwanToday.value))
+const activeStandaloneClasses = computed(() => standaloneClasses.value.filter((item) => new Date(item.end_time).getTime() >= Date.now()))
+const expiredStandaloneClasses = computed(() => standaloneClasses.value.filter((item) => new Date(item.end_time).getTime() < Date.now()))
 async function loadPeriods() {
   if (!supabase) return
   const { data, error } = await supabase.from('course_periods').select('*').order('start_date', { ascending: true })
@@ -222,48 +225,34 @@ onMounted(async () => { await loadInstructors(); await store.loadSchedule(); awa
     <template v-else>
       <div class="mb-3 flex items-center justify-between">
         <h2 class="font-display text-xl">課程與期別</h2>
-        <button class="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white" @click="openNewPeriod($event)">
-          <Plus :size="14" class="mr-1 inline" />新增課程
-        </button>
+        <button class="rounded-xl bg-sage px-3 py-2 text-xs font-semibold text-white" @click="openNewPeriod($event)"><Plus :size="14" class="mr-1 inline" />新增課程</button>
       </div>
-      <div class="space-y-3">
-        <article v-for="group in periodGroups" :key="group.period.id" class="overflow-hidden rounded-3xl border border-sand bg-white">
-          <div class="flex cursor-pointer items-center gap-3 p-4" @click="togglePeriod(group.period.id)">
-            <div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div>
-            <div class="flex-1">
-              <p class="text-sm font-semibold">{{ group.period.title }}</p>
-              <p class="mt-1 text-[11px] text-stone-500">課程期別 · {{ group.period.start_date || '未設定開始日' }} ～ {{ group.period.end_date || '未設定結束日' }} · 共 {{ group.classes.length }} 堂</p>
-              <p class="mt-1 text-[11px] text-stone-400">{{ group.period.instructor_name || '未指定老師' }} · {{ group.period.room || '未指定教室' }} · 名額 {{ group.period.capacity }}</p>
+      <section class="mb-5">
+        <div class="mb-3 flex items-center justify-between"><h3 class="font-semibold text-sage">有效課程與期別</h3><span class="text-[11px] text-stone-400">共 {{ activePeriodGroups.length + activeStandaloneClasses.length }} 項</span></div>
+        <div class="space-y-3">
+          <article v-for="group in activePeriodGroups" :key="group.period.id" class="overflow-hidden rounded-3xl border border-sand bg-white">
+            <div class="flex cursor-pointer items-center gap-3 p-4" @click="togglePeriod(group.period.id)">
+              <div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div>
+              <div class="flex-1"><p class="text-sm font-semibold">{{ group.period.title }}</p><p class="mt-1 text-[11px] text-stone-500">課程期別 · {{ group.period.start_date || '未設定開始日' }} ～ {{ group.period.end_date || '未設定結束日' }} · 共 {{ group.classes.length }} 堂</p><p class="mt-1 text-[11px] text-stone-400">{{ group.period.instructor_name || '未指定老師' }} · {{ group.period.room || '未指定教室' }} · 名額 {{ group.period.capacity }}</p></div>
+              <button class="rounded-xl border border-sand px-2.5 py-2 text-[11px] text-sage" @click.stop="editPeriod($event, group.period.id)">編輯期別</button>
+              <button type="button" class="grid h-9 w-9 place-items-center rounded-xl text-stone-400" :aria-label="`展開${group.period.title}`" @click.stop="togglePeriod(group.period.id)"><ChevronRight :size="17" :class="{ 'rotate-90': expandedPeriods[group.period.id] }" /></button>
             </div>
-            <button class="rounded-xl border border-sand px-2.5 py-2 text-[11px] text-sage" @click.stop="editPeriod($event, group.period.id)">編輯期別</button>
-            <button type="button" class="grid h-9 w-9 place-items-center rounded-xl text-stone-400" :aria-label="`編輯${group.period.title}`" @click.stop="editPeriod($event, group.period.id)">
-              <ChevronRight :size="17" />
-            </button>
-          </div>
-          <div v-if="expandedPeriods[group.period.id]" class="border-t border-sand bg-[#fcfbf8] p-3">
-            <p class="mb-2 text-xs font-semibold text-stone-600">展開課堂（各日期）</p>
-            <button v-for="item in group.classes" :key="item.id" type="button" class="mb-2 flex w-full items-center justify-between rounded-2xl border border-sand bg-white p-3 text-left" @click.stop="editClass($event, item)">
-              <div>
-                <p class="text-sm font-semibold">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanTime(item.end_time) }}</p>
-                <p class="mt-1 text-[11px] text-stone-400">預約 {{ item.booked_count }} / {{ item.capacity }} 人 · {{ item.room }} · {{ durationForClass(item) }} 分鐘</p>
-              </div>
-              <ChevronRight :size="16" class="text-stone-300" />
-            </button>
-          </div>
-        </article>
-        <article v-for="item in standaloneClasses" :key="item.id" class="rounded-3xl border border-sand bg-white p-4" @click="editClass($event, item)">
-          <div class="flex items-center gap-3">
-            <div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div>
-            <div class="flex-1">
-              <p class="text-sm font-semibold">{{ item.title }}</p>
-              <p class="mt-1 text-[11px] text-stone-500">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanDateTime(item.end_time) }} · {{ durationForClass(item) }} 分鐘</p>
-              <p class="mt-1 text-[11px] text-stone-400">{{ item.instructor_name || '未指定老師' }} · 預約 {{ item.booked_count }} / {{ item.capacity }} 人</p>
-            </div>
-            <ChevronRight :size="17" class="text-stone-300" />
-          </div>
-        </article>
-      </div>
+            <div v-if="expandedPeriods[group.period.id]" class="border-t border-sand bg-[#fcfbf8] p-3"><p class="mb-2 text-xs font-semibold text-stone-600">展開課堂（各日期）</p><button v-for="item in group.classes" :key="item.id" type="button" class="mb-2 flex w-full items-center justify-between rounded-2xl border border-sand bg-white p-3 text-left" @click.stop="editClass($event, item)"><div><p class="text-sm font-semibold">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanTime(item.end_time) }}</p><p class="mt-1 text-[11px] text-stone-400">預約 {{ item.booked_count }} / {{ item.capacity }} 人 · {{ item.room }} · {{ durationForClass(item) }} 分鐘</p></div><ChevronRight :size="16" class="text-stone-300" /></button></div>
+          </article>
+          <article v-for="item in activeStandaloneClasses" :key="item.id" class="rounded-3xl border border-sand bg-white p-4" @click="editClass($event, item)"><div class="flex items-center gap-3"><div class="grid h-10 w-10 place-items-center rounded-2xl bg-[#f4ede7] text-clay"><CalendarPlus :size="19" /></div><div class="flex-1"><p class="text-sm font-semibold">{{ item.title }}</p><p class="mt-1 text-[11px] text-stone-500">{{ formatTaiwanDateTime(item.start_time) }} ～ {{ formatTaiwanDateTime(item.end_time) }} · {{ durationForClass(item) }} 分鐘</p><p class="mt-1 text-[11px] text-stone-400">{{ item.instructor_name || '未指定老師' }} · 預約 {{ item.booked_count }} / {{ item.capacity }} 人</p></div><ChevronRight :size="17" class="text-stone-300" /></div></article>
+        </div>
+      </section>
+      <section v-if="expiredPeriodGroups.length || expiredStandaloneClasses.length">
+        <div class="mb-3 flex items-center justify-between"><h3 class="font-semibold text-stone-500">已過期課程與期別</h3><span class="text-[11px] text-stone-400">共 {{ expiredPeriodGroups.length + expiredStandaloneClasses.length }} 項</span></div>
+        <div class="space-y-3">
+          <article v-for="group in expiredPeriodGroups" :key="group.period.id" class="overflow-hidden rounded-3xl border border-dashed border-stone-300 bg-stone-50">
+            <div class="flex cursor-pointer items-center gap-3 p-4" @click="togglePeriod(group.period.id)"><div class="grid h-10 w-10 place-items-center rounded-2xl bg-stone-200 text-stone-500"><CalendarPlus :size="19" /></div><div class="flex-1"><p class="text-sm font-semibold text-stone-600">{{ group.period.title }}</p><p class="mt-1 text-[11px] text-stone-400">課程期別已過期 · {{ group.period.end_date }} · 共 {{ group.classes.length }} 堂</p></div><button class="rounded-xl border border-stone-300 px-2.5 py-2 text-[11px] text-stone-500" @click.stop="editPeriod($event, group.period.id)">查看／編輯</button></div>
+          </article>
+          <article v-for="item in expiredStandaloneClasses" :key="item.id" class="rounded-3xl border border-dashed border-stone-300 bg-stone-50 p-4"><div class="flex items-center gap-3"><div class="grid h-10 w-10 place-items-center rounded-2xl bg-stone-200 text-stone-500"><CalendarPlus :size="19" /></div><div class="flex-1"><p class="text-sm font-semibold text-stone-600">{{ item.title }}</p><p class="mt-1 text-[11px] text-stone-400">已過期 · {{ formatTaiwanDateTime(item.end_time) }}</p></div></div></article>
+        </div>
+      </section>
     </template>
+
     <div v-if="showClassForm" class="fixed inset-0 z-[100]" @click.self="showClassForm = false; editingPeriodId = null">
       <section :style="popupStyle" class="fixed overflow-y-auto rounded-[28px] bg-cream p-5 pb-8 shadow-xl sm:p-6"><h2 class="sticky top-[-20px] z-10 mb-4 -mx-5 flex items-center bg-cream px-5 py-3 font-display text-xl sm:-mx-6 sm:px-6">{{ editingPeriodId ? '編輯課程期別' : '新增週期課程' }}</h2><div class="space-y-3"><input v-model="classForm.title" placeholder="課程名稱" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm" /><select v-model="classForm.instructor_id" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm"><option value="">選擇授課老師</option><option v-for="teacher in instructors" :key="teacher.id" :value="teacher.id">{{ teacher.full_name }}{{ teacher.email ? ` · ${teacher.email}` : '' }}</option></select><select v-model="classForm.course_type" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm"><option>常態課</option><option>預約團體課</option><option>一對一私人課</option><option>單堂工作坊</option></select><select v-model.number="classForm.weekday" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm"><option v-for="(day, index) in ['星期日','星期一','星期二','星期三','星期四','星期五','星期六']" :key="day" :value="index">{{ day }}</option></select><div class="grid grid-cols-2 gap-2"><label class="text-[11px] text-stone-500">開始日期<input v-model="classForm.start_date" type="date" class="mt-1 w-full rounded-xl border border-sand bg-white px-2 py-2.5 text-xs" /></label><label class="text-[11px] text-stone-500">結束日期<input v-model="classForm.end_date" type="date" class="mt-1 w-full rounded-xl border border-sand bg-white px-2 py-2.5 text-xs" /></label></div><div class="grid grid-cols-2 gap-2"><label class="text-[11px] text-stone-500">開始時間<input v-model="classForm.start_time" type="time" step="60" class="mt-1 w-full rounded-xl border border-sand bg-white px-2 py-2.5 text-xs" /></label><label class="text-[11px] text-stone-500">課程長度（分鐘）<input v-model.number="classForm.duration_minutes" type="number" min="1" step="1" placeholder="60 / 75 / 120" class="mt-1 w-full rounded-xl border border-sand bg-white px-2 py-2.5 text-xs" /></label></div><p v-if="classForm.start_time && recurringEndTime" class="rounded-xl bg-white px-3 py-2 text-xs text-stone-500">預計時間：{{ classForm.start_time }} 〜 {{ recurringEndTime }}（{{ classForm.duration_minutes }} 分鐘）</p><div class="grid grid-cols-2 gap-2"><input v-model.number="classForm.capacity" type="number" min="1" placeholder="名額" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm" /><input v-model="classForm.room" placeholder="教室" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm" /></div><select v-model="classForm.level" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm"><option>初階</option><option>中階</option><option>高階</option></select><input v-model="classForm.instructor_bio" placeholder="老師介紹（選填）" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm" /><textarea v-model="classForm.description" placeholder="課程說明" class="w-full rounded-xl border border-sand bg-white px-3 py-2.5 text-sm"></textarea></div><div class="mt-5 flex gap-2"><button class="flex-1 rounded-xl border border-sand py-3 text-sm" @click="showClassForm = false; editingPeriodId = null">取消</button><button class="flex-1 rounded-xl bg-sage py-3 text-sm font-semibold text-white" @click="addClass">{{ editingPeriodId ? '儲存期別修改' : '儲存課程' }}</button></div></section>
     </div>
